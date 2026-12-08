@@ -46,7 +46,7 @@ async function loadQuestionFiles() {
     return files.map(name => ({
         name: name,
         download_url:
-            `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${QUESTION_PATH}/${encodeURIComponent(name)}`
+    `./questions/${encodeURIComponent(name)}`
     }));
 }
 
