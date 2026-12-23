@@ -2,59 +2,748 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>政治理论刷题系统</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>政治理论刷题系统</title>
 
-    <!-- 本地 Word 文档解析库 -->
-    <script src="./mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+:root {
+    --bg:#f4f6fb;
+    --card:#fff;
+    --ink:#20283a;
+    --muted:#778198;
+    --blue:#5268df;
+    --line:#e8ebf3;
+    --green:#1c9b68;
+    --red:#d94b59;
+}
+*{box-sizing:border-box}
+body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Microsoft YaHei",sans-serif;
+}
+header{
+    background:linear-gradient(120deg,#465bd0,#7889f2);
+    color:white;
+    padding:28px 20px;
+}
+.wrap{max-width:920px;margin:auto}
+header h1{margin:0 0 8px;font-size:25px}
+header p{margin:0;opacity:.88;font-size:14px}
+main{max-width:920px;margin:24px auto;padding:0 16px}
+.panel,.question{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:16px;
+    box-shadow:0 5px 20px #25315b0a;
+}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,button{
+    font:inherit;
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:10px 12px;
+    background:white;
+    color:var(--ink);
+}
+button{cursor:pointer}
+button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.status{font-size:13px;color:var(--muted);margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.stat{background:#f7f8fc;border-radius:12px;padding:13px;text-align:center}
+.stat b{display:block;font-size:22px;color:var(--blue)}
+.stat span{font-size:12px;color:var(--muted)}
+.progress{height:7px;background:#edf0f7;border-radius:8px;overflow:hidden;margin-top:14px}
+.progress div{height:100%;background:var(--blue);width:0;transition:.2s}
+.qtop{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:13px}
+.tag{background:#f0f2ff;color:var(--blue);padding:4px 9px;border-radius:20px}
+.question h2{font-size:19px;line-height:1.7;margin:18px 0}
+.options{display:grid;gap:10px}
+.option{
+    width:100%;
+    text-align:left;
+    padding:13px 15px;
+    border:1px solid var(--line);
+    border-radius:11px;
+    line-height:1.5;
+}
+.option:hover:not(:disabled){border-color:var(--blue);background:#f8f8ff}
+.option.selected{border-color:var(--blue);background:#eef0ff;color:var(--blue)}
+.option.correct{border-color:var(--green);background:#effaf5;color:#14784f}
+.option.wrong{border-color:var(--red);background:#fff2f3;color:#b52f40}
+.feedback{margin-top:15px;padding:13px;border-radius:10px;font-size:14px;display:none}
+.feedback.show{display:block}
+.feedback.good{background:#effaf5;color:#14784f}
+.feedback.bad{background:#fff2f3;color:#b52f40}
+.actions{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+.empty{text-align:center;padding:36px 10px;color:var(--muted)}
+.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:8px}
+@media(max-width:600px){
+    select,button{min-height:44px}
+    header h1{font-size:21px}
+    .panel,.question{padding:16px}
+    .question h2{font-size:17px}
+    .stats{gap:7px}
+    .stat{padding:10px 5px}
+}
+</style>
 </head>
+
 <body>
 
 <header>
-    <h1>政治理论刷题系统</h1>
-    <p>章节练习 · 自动识别题型 · 错题记录</p>
+<div class="wrap">
+    <h1>📚 政治理论刷题系统</h1>
+    <p>章节练习 · 随机刷题 · 错题复习</p>
+</div>
 </header>
 
 <main>
-    <section class="toolbar">
-        <button id="refreshBtn">刷新题库</button>
-        <select id="chapterSelect">
-            <option value="">正在加载题库...</option>
+
+<section class="panel">
+
+    <div class="toolbar">
+
+        <select id="chapter" disabled>
+            <option value="">全部章节</option>
         </select>
-        <button id="startBtn">开始练习</button>
-    </section>
 
-    <section class="stats">
-        <div>题库总数：<span id="totalCount">0</span></div>
-        <div>已答题：<span id="answeredCount">0</span></div>
-        <div>正确率：<span id="accuracy">0%</span></div>
-    </section>
+        <select id="type" disabled>
+            <option value="">全部题型</option>
+        </select>
 
-    <section id="quizArea" class="quiz-card">
-        <h2>欢迎使用政治理论刷题系统</h2>
-        <p>请选择章节并开始练习。</p>
-    </section>
+        <select id="mode" disabled>
+            <option value="all">全部题目</option>
+            <option value="wrong">只练错题</option>
+        </select>
 
-    <section class="actions">
-        <button id="prevBtn">上一题</button>
-        <button id="submitBtn">提交答案</button>
-        <button id="nextBtn">下一题</button>
-    </section>
+        <button id="start" class="primary" disabled>
+            开始练习
+        </button>
 
-    <section class="extra-actions">
-        <button id="wrongBtn">练习错题</button>
-        <button id="allBtn">全部练习</button>
-    </section>
+    </div>
 
-    <section id="message"></section>
+    <div class="status" id="status">
+        正在加载题库……
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <b id="total">0</b>
+            <span>题库题目</span>
+        </div>
+        <div class="stat">
+            <b id="done">0</b>
+            <span>本轮已答</span>
+        </div>
+        <div class="stat">
+            <b id="accuracy">0%</b>
+            <span>本轮正确率</span>
+        </div>
+    </div>
+
+    <div class="progress">
+        <div id="bar"></div>
+    </div>
+
+</section>
+
+<section class="question" id="quiz">
+    <div class="empty">
+        <strong>正在准备题库……</strong>
+        请稍候。
+    </div>
+</section>
+
 </main>
 
-<footer>
-    <p>政治理论刷题系统</p>
-</footer>
+<script>
+const $ = id => document.getElementById(id);
 
-<script src="./script.js?v=4"></script>
+let bank = [];
+let pool = [];
+let index = 0;
+let current = null;
+
+let answered = new Map();
+let wrong = new Set();
+
+let selected = new Set();
+let submitted = false;
+
+
+// 规范化文字
+function norm(v) {
+    return String(v ?? "").trim();
+}
+
+
+// HTML 安全处理
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+        "&":"&amp;",
+        "<":"&lt;",
+        ">":"&gt;",
+        '"':"&quot;",
+        "'":"&#39;"
+    }[c]));
+}
+
+
+// 随机排序
+function shuffle(arr) {
+    const result = [...arr];
+
+    for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+    }
+
+    return result;
+}
+
+
+// 从 Excel 读取题目
+function readWorkbook(buffer, filename) {
+
+    const workbook = XLSX.read(buffer, {type:"array"});
+
+    const result = [];
+
+    for (const sheetName of workbook.SheetNames) {
+
+        const sheet = workbook.Sheets[sheetName];
+
+        if (!sheet || !sheet["!ref"]) continue;
+
+        const rows = XLSX.utils.sheet_to_json(sheet, {
+            defval:""
+        });
+
+        for (let i = 0; i < rows.length; i++) {
+
+            const r = rows[i];
+
+            const question = norm(r["题干"] || r["题目"]);
+
+            if (!question) continue;
+
+            const answer = norm(r["答案"] || r["正确答案"])
+                .toUpperCase()
+                .replace(/[\s，,、.。]/g, "");
+
+            if (!answer) continue;
+
+            const id = norm(r["ID"]) || String(i + 1);
+
+            result.push({
+
+                // 文件名 + ID，避免不同章节题号重复
+                id: filename + "_" + id,
+
+                chapter: norm(r["章节"]) ||
+                    filename.replace(/\.xlsx?$/i, ""),
+
+                target: norm(r["目标"]),
+
+                type: norm(r["题型"]) || "单项选择",
+
+                q: question,
+
+                A: norm(r["A"]),
+                B: norm(r["B"]),
+                C: norm(r["C"]),
+                D: norm(r["D"]),
+
+                answer: answer
+
+            });
+
+        }
+
+    }
+
+    return result;
+}
+
+
+// 自动加载题库文件夹
+async function loadBank() {
+
+    try {
+
+        $("status").textContent = "正在读取题库清单……";
+
+        const response = await fetch("./questions/manifest.json");
+
+        if (!response.ok) {
+            throw new Error("无法读取 questions/manifest.json");
+        }
+
+        const manifest = await response.json();
+
+        if (!Array.isArray(manifest.files) || !manifest.files.length) {
+            throw new Error("题库清单中没有文件名。");
+        }
+
+        let allQuestions = [];
+        let errors = [];
+
+        for (const filename of manifest.files) {
+
+            try {
+
+                $("status").textContent = "正在加载：" + filename;
+
+                const fileResponse = await fetch(
+                    "./questions/" + encodeURIComponent(filename)
+                );
+
+                if (!fileResponse.ok) {
+                    throw new Error("文件不存在或无法访问");
+                }
+
+                const buffer = await fileResponse.arrayBuffer();
+
+                const questions = readWorkbook(buffer, filename);
+
+                allQuestions.push(...questions);
+
+            } catch (err) {
+
+                errors.push(filename + "：" + err.message);
+
+            }
+
+        }
+
+        bank = allQuestions;
+
+        if (!bank.length) {
+            throw new Error("没有读取到有效题目，请检查 Excel 表头和题目内容。");
+        }
+
+        // 章节选项
+        const chapters = [
+            ...new Set(bank.map(q => q.chapter).filter(Boolean))
+        ];
+
+        $("chapter").innerHTML =
+            '<option value="">全部章节</option>' +
+            chapters.map(c =>
+                `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`
+            ).join("");
+
+        // 题型选项
+        const types = [
+            ...new Set(bank.map(q => q.type).filter(Boolean))
+        ];
+
+        $("type").innerHTML =
+            '<option value="">全部题型</option>' +
+            types.map(t =>
+                `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`
+            ).join("");
+
+        ["chapter", "type", "mode", "start"].forEach(id => {
+            $(id).disabled = false;
+        });
+
+        $("total").textContent = bank.length;
+
+        $("status").textContent =
+            `题库加载完成，共 ${bank.length} 道题目。` +
+            (errors.length
+                ? " 部分文件加载失败：" + errors.join("；")
+                : "");
+
+        $("quiz").innerHTML = `
+            <div class="empty">
+                <strong>题库加载成功！🎉</strong>
+                选择章节和题型，开始练习吧。
+            </div>
+        `;
+
+    } catch (err) {
+
+        $("status").textContent = "题库加载失败：" + err.message;
+
+        $("quiz").innerHTML = `
+            <div class="empty">
+                <strong>题库加载失败</strong>
+                ${escapeHtml(err.message)}
+            </div>
+        `;
+
+    }
+
+}
+
+
+// 开始练习
+$("start").onclick = () => {
+
+    const chapter = $("chapter").value;
+    const type = $("type").value;
+    const mode = $("mode").value;
+
+    const list = bank.filter(q => {
+
+        const chapterOK = !chapter || q.chapter === chapter;
+
+        const typeOK = !type || q.type === type;
+
+        const modeOK = mode !== "wrong" || wrong.has(q.id);
+
+        return chapterOK && typeOK && modeOK;
+
+    });
+
+    if (!list.length) {
+
+        $("quiz").innerHTML = `
+            <div class="empty">
+                <strong>当前没有可练习的题目</strong>
+                请检查筛选条件或错题记录。
+            </div>
+        `;
+
+        return;
+    }
+
+    // 每轮重新随机
+    pool = shuffle(list);
+
+    index = 0;
+
+    render();
+
+};
+
+
+// 显示题目
+function render() {
+
+    if (index >= pool.length) {
+        showResult();
+        return;
+    }
+
+    current = pool[index];
+
+    selected = new Set();
+    submitted = false;
+
+    const q = current;
+
+    const options = ["A","B","C","D"].filter(k => q[k]);
+
+    $("quiz").innerHTML = `
+
+        <div class="qtop">
+
+            <span>
+                第 ${index + 1} / ${pool.length} 题
+            </span>
+
+            <span class="tag">
+                ${escapeHtml(q.type)}
+            </span>
+
+        </div>
+
+        <h2>${escapeHtml(q.q)}</h2>
+
+        <div class="options">
+
+            ${options.map(k => `
+
+                <button
+                    class="option"
+                    data-key="${k}"
+                    type="button"
+                >
+                    ${k}. ${escapeHtml(q[k])}
+                </button>
+
+            `).join("")}
+
+        </div>
+
+        <div class="feedback" id="feedback"></div>
+
+        <div class="actions">
+
+            <button onclick="prev()" ${index === 0 ? "disabled" : ""}>
+                上一题
+            </button>
+
+            <button class="primary" id="submit" onclick="submitAnswer()">
+                提交答案
+            </button>
+
+            <button onclick="next()">
+                ${index === pool.length - 1 ? "完成练习" : "下一题"}
+            </button>
+
+        </div>
+
+    `;
+
+    document.querySelectorAll(".option").forEach(btn => {
+        btn.onclick = () => choose(btn.dataset.key);
+    });
+
+    // 如果本题之前已经答过，显示本次练习记录
+    const old = answered.get(current.id);
+
+    if (old) {
+
+        submitted = true;
+
+        selected = new Set(old.answer.split(""));
+
+        showSubmittedAnswer(old.result, old.answer);
+
+    }
+
+    updateStats();
+
+}
+
+
+// 选择答案
+function choose(key) {
+
+    if (submitted) return;
+
+    const multi = current.type.includes("多项");
+
+    if (multi) {
+
+        if (selected.has(key)) {
+            selected.delete(key);
+        } else {
+            selected.add(key);
+        }
+
+    } else {
+
+        selected.clear();
+        selected.add(key);
+
+    }
+
+    document.querySelectorAll(".option").forEach(btn => {
+
+        btn.classList.toggle(
+            "selected",
+            selected.has(btn.dataset.key)
+        );
+
+    });
+
+}
+
+
+// 提交答案
+function submitAnswer() {
+
+    if (submitted) return;
+
+    if (!selected.size) {
+        alert("请先选择答案！");
+        return;
+    }
+
+    const userAnswer = [...selected].sort().join("");
+
+    const correctAnswer = current.answer
+        .split("")
+        .sort()
+        .join("");
+
+    const isCorrect = userAnswer === correctAnswer;
+
+    submitted = true;
+
+    answered.set(current.id, {
+        result: isCorrect ? "correct" : "wrong",
+        answer: userAnswer
+    });
+
+    if (isCorrect) {
+        wrong.delete(current.id);
+    } else {
+        wrong.add(current.id);
+    }
+
+    showSubmittedAnswer(
+        isCorrect ? "correct" : "wrong",
+        userAnswer
+    );
+
+    updateStats();
+
+}
+
+
+// 显示提交结果
+function showSubmittedAnswer(result, userAnswer) {
+
+    const correctAnswer = current.answer
+        .split("")
+        .sort()
+        .join("");
+
+    document.querySelectorAll(".option").forEach(btn => {
+
+        const key = btn.dataset.key;
+
+        btn.disabled = true;
+
+        if (correctAnswer.includes(key)) {
+            btn.classList.add("correct");
+        }
+
+        if (
+            userAnswer.includes(key) &&
+            !correctAnswer.includes(key)
+        ) {
+            btn.classList.add("wrong");
+        }
+
+    });
+
+    const feedback = $("feedback");
+
+    feedback.className =
+        "feedback show " + result;
+
+    feedback.textContent = result === "correct"
+        ? "回答正确！"
+        : `回答错误。你的答案：${userAnswer}，正确答案：${current.answer}`;
+
+    $("submit").disabled = true;
+
+}
+
+
+// 更新统计
+function updateStats() {
+
+    const values = [...answered.values()];
+
+    const correct = values.filter(
+        v => v.result === "correct"
+    ).length;
+
+    $("done").textContent = values.length;
+
+    $("accuracy").textContent =
+        (values.length
+            ? Math.round(correct / values.length * 100)
+            : 0) + "%";
+
+    $("bar").style.width =
+        (pool.length
+            ? Math.min(values.length / pool.length * 100, 100)
+            : 0) + "%";
+
+}
+
+
+// 上一题
+function prev() {
+
+    if (index > 0) {
+        index--;
+        render();
+    }
+
+}
+
+
+// 下一题
+function next() {
+
+    if (index < pool.length - 1) {
+        index++;
+        render();
+    } else {
+        index++;
+        showResult();
+    }
+
+}
+
+
+// 完成结果
+function showResult() {
+
+    const values = pool
+        .map(q => answered.get(q.id))
+        .filter(Boolean);
+
+    const correct = values.filter(
+        v => v.result === "correct"
+    ).length;
+
+    const wrongCount = values.filter(
+        v => v.result === "wrong"
+    ).length;
+
+    $("quiz").innerHTML = `
+
+        <div class="empty">
+
+            <strong>本轮练习完成！🎉</strong>
+
+            <p>本轮题目：${pool.length} 道</p>
+
+            <p>已答题目：${values.length} 道</p>
+
+            <p>正确：${correct} 道</p>
+
+            <p>错误：${wrongCount} 道</p>
+
+            <p>
+                正确率：
+                ${values.length
+                    ? Math.round(correct / values.length * 100)
+                    : 0}%
+            </p>
+
+            <p>累计错题：${wrong.size} 道</p>
+
+            <button class="primary" onclick="restart()">
+                再练一轮
+            </button>
+
+        </div>
+
+    `;
+
+}
+
+
+// 重新开始
+function restart() {
+    $("start").click();
+}
+
+
+// 网页启动时自动加载题库
+loadBank();
+
+</script>
+
 </body>
 </html>
